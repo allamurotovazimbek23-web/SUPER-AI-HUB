@@ -59,7 +59,7 @@ module.exports = async (req, res) => {
 
     if (b.action === 'approve' || b.action === 'reject') {
       const { data: p } = await db.from('payments').select('*').eq('id', b.payment_id).single();
-      if (!p || p.status !== 'pending') return res.status(400).json({ error: "To'lov topilmadi yoki ko'rib chiqilgan" });
+      if (!p || p.status !== 'pending') return res.status(400).json({ error: "To'lov topilmada yoki ko'rib chiqilgan" });
       const { data: upd } = await db.from('payments')
         .update({ status: b.action === 'approve' ? 'approved' : 'rejected' })
         .eq('id', p.id).eq('status', 'pending').select();
@@ -69,7 +69,8 @@ module.exports = async (req, res) => {
     }
 
     if (b.action === 'saveSettings') {
-      const rows = [{ key: 'card', value: String(b.card || '') }, { key: 'owner', value: String(b.owner || '') }];
+      const keys = ['card', 'owner', 'phone', 'telegram'];
+      const rows = keys.filter(k => b[k] !== undefined).map(k => ({ key: k, value: String(b[k] || '').trim() }));
       const { error } = await db.from('settings').upsert(rows);
       if (error) throw error;
       return res.json({ ok: true });
