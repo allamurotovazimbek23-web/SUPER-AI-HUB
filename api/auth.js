@@ -1,12 +1,14 @@
 const { createClient } = require('@supabase/supabase-js');
-const { db } = require('./_lib');
+const { db, envOk } = require('./_lib');
 
 module.exports = async (req, res) => {
   try {
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST kerak' });
+    if (!envOk()) return res.status(500).json({ error: "SUPABASE_URL va SUPABASE_SERVICE_KEY Vercel'da sozlanmagan. Vercel → Settings → Environment Variables'da qo'shing va qayta deploy qiling." });
     const { action, password = '', refresh_token } = req.body || {};
     const email = String(req.body.email || '').trim().toLowerCase();
-    const anon = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
+    const authKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_KEY;
+    const anon = createClient(process.env.SUPABASE_URL, authKey, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
 
@@ -25,7 +27,7 @@ module.exports = async (req, res) => {
       const { error: e2 } = await db.from('profiles').insert({ id: data.user.id, email, credits: 50 });
       if (e2) {
         await db.auth.admin.deleteUser(data.user.id);
-        return res.status(500).json({ error: e2.message });
+        return res.status(500).json({ error: "Profil yaratib bo'lmadi (supabase.sql ishlatilganmi?): " + e2.message });
       }
     } else if (action !== 'login') {
       return res.status(400).json({ error: "Noma'lum amal" });

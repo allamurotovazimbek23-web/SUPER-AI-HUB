@@ -1,4 +1,4 @@
-const { db, COSTS, SLIDE, slideCost, auth } = require('./_lib');
+const { db, COSTS, SLIDE, slideCost, auth, isAdmin } = require('./_lib');
 
 const TONES = {
   Onam: "Onasiga yozayotgandek: hurmatli, mehribon, iliq, 'onajon' kabi so'zlar bilan, soddaligicha.",
@@ -60,12 +60,17 @@ module.exports = async (req, res) => {
     const { task = 'chat', prompt = '', contact = '', platform = '' } = req.body || {};
     if (!COSTS[task]) return res.status(400).json({ error: "Noma'lum vazifa" });
     const slides = Math.min(SLIDE.max, Math.max(1, parseInt(req.body.slides) || SLIDE.free));
-    const cost = task === 'slide' ? slideCost(slides) : COSTS[task];
+    let cost = task === 'slide' ? slideCost(slides) : COSTS[task];
+    if (isAdmin(req, user)) cost = 0;
     const full = task === 'slide' ? `Slaydlar soni: ${slides} ta.\n${prompt}` : prompt;
     if (!prompt.trim() || prompt.length > 12000) return res.status(400).json({ error: "Matn bo'sh yoki juda uzun" });
 
-    const { data: bal } = await db.rpc('spend_credits', { uid: user.id, amt: cost });
-    if (bal === null || bal < 0) return res.status(402).json({ error: 'Kredit yetarli emas', needCredits: true });
+    let bal = user.credits;
+    if (cost > 0) {
+      const { data } = await db.rpc('spend_credits', { uid: user.id, amt: cost });
+      bal = data;
+      if (bal === null || bal < 0) return res.status(402).json({ error: 'Kredit yetarli emas', needCredits: true });
+    }
 
     const { data: list } = await db.from('providers').select('*')
       .eq('enabled', true).neq('api_key', '').contains('tasks', [task]).order('priority');
@@ -85,8 +90,12 @@ module.exports = async (req, res) => {
         return res.json({ text, credits: bal, provider: p.name });
       } catch (e) { lastErr = e.message; }
     }
-    const { data: back } = await db.rpc('add_credits', { uid: user.id, amt: cost });
-    res.status(502).json({ error: 'SI javob bermadi: ' + lastErr + ` (kredit qaytarildi: ${back})` });
+    if (cost > 0) {
+      const { data: back } = await db.rpc('add_credits', { uid: user.id, amt: cost });
+      res.status(502).json({ error: 'SI javob bermadi: ' + lastErr + ` (kredit qaytarildi: ${back})` });
+    } else {
+      res.status(502).json({ error: 'SI javob bermadi: ' + lastErr });
+    }
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

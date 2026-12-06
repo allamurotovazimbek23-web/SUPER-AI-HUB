@@ -66,7 +66,6 @@ function renderAuth() {
       <h2 class="font-bold mb-3">${su ? "Ro'yxatdan o'tish (+50 kredit sovg'a)" : 'Kirish'}</h2>
       <input id="em" type="email" autocomplete="email" placeholder="Elektron pochta" class="${I}">
       <input id="pw" type="password" autocomplete="${su ? 'new-password' : 'current-password'}" placeholder="Parol (kamida 6 belgi)" class="${I}">
-      ${su ? '' : `<input id="as" type="password" placeholder="Admin kalit (ixtiyoriy)" class="${I}">`}
       <button data-a="auth" class="${B} w-full">${su ? "Ro'yxatdan o'tish" : 'Kirish'}</button>
       <button data-a="mode" class="w-full text-xs text-indigo-400 mt-3">${su ? 'Akkauntim bor — kirish' : "Akkaunt yo'q — ro'yxatdan o'tish"}</button>
     </div>
@@ -91,7 +90,7 @@ const tabSocial = () => `
   <button data-a="run" data-m="social" class="${B} w-full">Yaratish</button></div>${outBox()}`;
 
 const tabDocs = () => `
-  <div class="${C}"><h2 class="font-bold mb-2">Hujjat va kitob <span class="text-xs text-slate-400">(bo'lim/ish 10 kredit; slayd ${S.me.slide.free} tagacha ${S.me.costs.slide}, har keyingisi +${S.me.slide.extra})</span></h2>
+  <div class="${C}"><h2 class="font-bold mb-2">Hujjat va kitob <span class="text-xs text-slate-400">(bo'lim/ish 10 kredit; slayd ${S.me.slide.free} tagacha bepul, ortiqchasi ${S.me.costs.slide} + ${S.me.slide.extra}/slayd)</span></h2>
   <select id="dtype" class="${I}"><option value="book">Kitob bo'limi</option><option value="work">Mustaqil ish</option><option value="slide">Slayd / taqdimot rejasi</option></select>
   <label class="text-xs text-slate-400">Slaydlar soni (faqat slayd rejasi uchun, 1–${S.me.slide.max})</label><input id="slides" type="number" min="1" max="${S.me.slide.max}" value="${S.me.slide.free}" oninput="slideHint()" class="${I}"><div id="sh" class="text-xs text-indigo-300 mb-2"></div>
   <textarea id="p" rows="5" placeholder="Mavzu, hajm, talablar..." class="${I}"></textarea>
@@ -118,8 +117,8 @@ function tabCredit() {
 
 function slideHint() {
   const n = Math.min(S.me.slide.max, Math.max(1, parseInt($('#slides').value) || 1)), s = S.me.slide;
-  const c = S.me.costs.slide + Math.max(0, n - s.free) * s.extra;
-  $('#sh').textContent = n + ' slayd = ' + c + ' kredit' + (n > s.free ? ' (pullik qism: ' + (n - s.free) + ' ta ortiqcha slayd)' : '');
+  const c = n <= s.free ? 0 : S.me.costs.slide + (n - s.free) * s.extra;
+  $('#sh').textContent = n + ' slayd = ' + (c === 0 ? 'bepul' : c + ' kredit' + (n > s.free ? ' (pullik qism: ' + (n - s.free) + ' ta ortiqcha slayd)' : ''));
 }
 function showOut(t) { S.out = t; const o = $('#out'); if (o) o.textContent = t; const b = $('#bal'); if (b) b.textContent = S.me.credits; }
 
