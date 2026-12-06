@@ -11,7 +11,7 @@ module.exports = async (req, res) => {
       const [pr, us, pa, st] = await Promise.all([
         db.from('providers').select('*').order('priority'),
         db.from('profiles').select('id,email,credits,created_at').order('created_at', { ascending: false }).limit(200),
-        db.from('payments').select('*').eq('status', 'pending').order('created_at'),
+        db.from('payments').select('id,user_id,email,plan,amount,credits,note,status,created_at').eq('status', 'pending').order('created_at'),
         db.from('settings').select('*')
       ]);
       return res.json({
@@ -20,6 +20,11 @@ module.exports = async (req, res) => {
         payments: pa.data || [],
         settings: Object.fromEntries((st.data || []).map(r => [r.key, r.value]))
       });
+    }
+
+    if (b.action === 'image') {
+      const { data: p } = await db.from('payments').select('image').eq('id', b.payment_id).single();
+      return res.json({ image: (p && p.image) || '' });
     }
 
     if (b.action === 'saveProvider') {

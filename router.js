@@ -35,8 +35,15 @@ async function call(p, sys, prompt) {
     headers.Authorization = 'Bearer ' + p.api_key;
     body = { model: p.model, messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }] };
   }
-  const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
-  const j = await r.json().catch(() => ({}));
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 40000);
+  let r, j;
+  try {
+    r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: ctrl.signal });
+    j = await r.json().catch(() => ({}));
+  } catch (e) {
+    throw new Error(`${p.name}: javob kelmadi (40 soniya kutildi)`);
+  } finally { clearTimeout(timer); }
   if (!r.ok) throw new Error(`${p.name}: ${(j.error && (j.error.message || j.error)) || r.status}`);
   const text = p.kind === 'anthropic' ? j.content && j.content[0] && j.content[0].text
     : p.kind === 'gemini' ? j.candidates && j.candidates[0] && j.candidates[0].content.parts.map(x => x.text).join('')
@@ -66,7 +73,7 @@ module.exports = async (req, res) => {
     if (!list || !list.length) {
       return res.json({
         credits: bal, provider: 'demo',
-        text: `[DEMO REJIM] Hali API kalit kiritilmagan.\n\nVazifa: ${task}${contact ? ' (' + contact + ')' : ''}\nSo'rov: ${prompt.slice(0, 300)}\n\nAdmin paneldan kalit kiritilsa, bu yerda real SI javobi chiqadi.`
+        text: `[DEMO REZIM] Hali API kalit kiritilmagan.\n\nVazifa: ${task}${contact ? ' (' + contact + ')' : ''}\nSo'rov: ${prompt.slice(0, 300)}\n\nAdmin paneldan kalit kiritilsa, bu yerda real SI javobi chiqadi.`
       });
     }
 

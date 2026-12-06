@@ -195,8 +195,7 @@ function admHtml(d) {
 
   <div class="${C}"><h2 class="font-bold mb-2">💳 To'lov cheklari (${d.payments.length})</h2>
   ${d.payments.map(p => `<div class="border-t border-slate-800 py-2 text-sm"><b>${esc(p.email)}</b> — ${esc(p.plan)} (${p.amount.toLocaleString('ru-RU')} so'm → ${p.credits} kr)<br><span class="text-xs text-slate-400">${esc(p.note)}</span>
-  ${p.image ? `<img src="${esc(p.image)}" class="max-h-48 rounded-lg mt-1">` : ''}
-  <div class="mt-1 flex gap-2"><button data-a="appr" data-id="${p.id}" class="${B2} !bg-green-700">Tasdiqlash</button><button data-a="rej" data-id="${p.id}" class="${B2}">Rad etish</button></div></div>`).join('') || '<div class="text-xs text-slate-500">Yangi chek yo\'q</div>'}</div>
+  <div class="mt-1 flex gap-2"><button data-a="appr" data-id="${p.id}" class="${B2} !bg-green-700">Tasdiqlash</button><button data-a="rej" data-id="${p.id}" class="${B2}">Rad etish</button><button data-a="img" data-id="${p.id}" class="${B2}">🖼 Rasmni ko'rish</button></div><div id="pi_${p.id}" class="mt-1"></div></div>`).join('') || '<div class="text-xs text-slate-500">Yangi chek yo\'q</div>'}</div>
 
   <div class="${C}"><h2 class="font-bold mb-2">⚙️ To'lov kartasi</h2>
   <input id="st_card" class="${I}" placeholder="Karta raqami" value="${esc(d.settings.card)}"><input id="st_owner" class="${I}" placeholder="Karta egasi" value="${esc(d.settings.owner)}">
@@ -219,6 +218,7 @@ const A = {
   savep() { adm({ action: 'saveProvider', id: $('#pf_id').value || undefined, name: $('#pf_name').value, kind: $('#pf_kind').value, model: $('#pf_model').value, endpoint: $('#pf_ep').value, api_key: $('#pf_key').value, priority: $('#pf_pr').value, enabled: $('#pf_en').checked, tasks: [...document.querySelectorAll('.pf_t:checked')].map(c => c.value) }, 'Saqlandi'); },
   appr(d) { if (confirm('Kredit qo\'shilsinmi?')) adm({ action: 'approve', payment_id: d.id }, 'Tasdiqlandi'); },
   rej(d) { adm({ action: 'reject', payment_id: d.id }); },
+  async img(d) { const el = $('#pi_' + d.id); if (!el || el.dataset.on) return; el.dataset.on = '1'; el.innerHTML = '<span class="text-xs text-slate-400">Yuklanmoqda...</span>'; try { const j = await api('admin', { action: 'image', payment_id: d.id }); el.innerHTML = j.image ? '<img src="' + esc(j.image) + '" class="max-h-48 rounded-lg">' : '<span class="text-xs text-slate-500">Rasm yo\'q</span>'; } catch (e) { el.innerHTML = '<span class="text-xs text-red-400">' + esc(e.message) + '</span>'; } },
   sets() { adm({ action: 'saveSettings', card: $('#st_card').value, owner: $('#st_owner').value }, 'Saqlandi'); },
   setc(d) { adm({ action: 'setCredits', user_id: d.id, credits: $('#cr_' + d.id).value }, 'Saqlandi'); }
 };
