@@ -31,6 +31,7 @@ async function api(p, b) {
   if (r.status === 401 && S.r && p !== 'auth') {
     const x = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'refresh', refresh_token: S.r }) });
     if (x.ok) { setSess(await x.json()); r = await raw(p, b); }
+    else { logout(); throw new Error('Sessiya tugadi, qayta kiring'); }
   }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || 'Xatolik'); e.status = r.status; e.data = j; throw e; }
@@ -97,18 +98,21 @@ const tabDocs = () => `
 
 function tabCredit() {
   const m = S.me, pl = m.plans;
+  if (!pl[S.plan]) { const k = Object.keys(pl)[0]; if (k) S.plan = k; }
+  const cur = pl[S.plan] || { name: '-', price: 0, credits: 0 };
   return `
   <div class="${C}"><div class="text-slate-400 text-xs">Balans</div><div class="text-3xl font-extrabold">💎 ${m.credits}</div>
   <div class="text-xs text-slate-400 mt-1">Suhbat/lichka ${m.costs.dm} · Kitob/ish ${m.costs.book} · Slayd/reja ${m.costs.slide} kredit</div></div>
   ${Object.entries(pl).map(([k, p]) => `
   <div class="${C} ${S.plan === k ? 'border-indigo-500' : ''}"><div class="flex justify-between items-center"><div><div class="font-bold">${esc(p.name)}</div><div class="text-xs text-slate-400">${p.credits} kredit</div></div>
   <div class="text-right"><div class="font-extrabold">${p.price ? p.price.toLocaleString('ru-RU') + " so'm" : 'Bepul'}</div>${p.price ? `<button data-a="plan" data-k="${k}" class="${B2} mt-1">Tanlash</button>` : '<div class="text-xs text-slate-500">Ro\'yxatda beriladi</div>'}</div></div></div>`).join('')}
-  <div class="${C}"><h2 class="font-bold mb-2">To'lov: ${esc(pl[S.plan].name)} — ${pl[S.plan].price.toLocaleString('ru-RU')} so'm</h2>
+  ${cur.price ? `
+  <div class="${C}"><h2 class="font-bold mb-2">To'lov: ${esc(cur.name)} — ${cur.price.toLocaleString('ru-RU')} so'm</h2>
   <div class="bg-slate-800 rounded-xl p-3 text-sm mb-3">Karta: <b>${esc(m.payment.card)}</b><br>Egasi: <b>${esc(m.payment.owner)}</b></div>
   <p class="text-xs text-slate-400 mb-2">Shu kartaga to'lang, so'ng chek rasmini yuboring. Admin tasdiqlagach kredit qo'shiladi.</p>
   <input id="note" class="${I}" placeholder="Chek ma'lumoti (summa, vaqt, oxirgi 4 raqam)">
   <input id="img" type="file" accept="image/*" class="${I}">
-  <button data-a="pay" class="${B} w-full">Chekni yuborish</button></div>`;
+  <button data-a="pay" class="${B} w-full">Chekni yuborish</button></div>` : ''}`;
 }
 
 function slideHint() {
@@ -118,13 +122,17 @@ function slideHint() {
 }
 function showOut(t) { S.out = t; const o = $('#out'); if (o) o.textContent = t; const b = $('#bal'); if (b) b.textContent = S.me.credits; }
 
+let busy = false;
 async function run(m) {
+  if (busy) return;
+  const btn = document.querySelector('[data-a="run"]');
   const p = $('#p').value, ex = {};
   let task = m, prompt = p;
   if (m === 'social') { task = $('#stype').value; ex.platform = $('#plat').value; }
   if (m === 'dm') ex.contact = $('#contact').value;
   if (m === 'docs') { const d = $('#dtype').value; task = d === 'slide' ? 'slide' : 'book'; if (d === 'slide') ex.slides = $('#slides').value; if (d === 'work') prompt = 'Mustaqil ish: ' + p; }
   if (!p.trim()) return alert('Matn kiriting');
+  busy = true; if (btn) { btn.disabled = true; btn.classList.add('opacity-50'); }
   showOut('⏳ Yozilmoqda...');
   try {
     const j = await api('router', { task, prompt, ...ex });
@@ -133,7 +141,7 @@ async function run(m) {
   } catch (e) {
     showOut('❌ ' + e.message);
     if (e.data && e.data.needCredits) { S.tab = 'credit'; render(); }
-  }
+  } finally { busy = false; if (btn) { btn.disabled = false; btn.classList.remove('opacity-50'); } }
 }
 
 function save(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
@@ -200,7 +208,7 @@ function admHtml(d) {
 async function adm(body, msg) { try { await api('admin', body); if (msg) alert(msg); await loadAdmin(); } catch (e) { alert(e.message); } }
 
 const A = {
-  tap() { if (++S.taps >= 5) { S.taps = 0; const s = prompt('Admin kalit:'); if (!s) return; S.as = s; sessionStorage.setItem('as', s); api('admin', { action: 'list' }).then(() => { S.me.isAdmin = true; S.tab = 'admin'; render(); }).catch(() => { S.as = ''; sessionStorage.removeItem('as'); alert("Kalit noto'g'ri"); }); } },
+  tap() { if (S.me && S.me.isAdmin) return; if (++S.taps >= 5) { S.taps = 0; const s = prompt('Admin kalit:'); if (!s) return; S.as = s; sessionStorage.setItem('as', s); api('admin', { action: 'list' }).then(() => { S.me.isAdmin = true; S.tab = 'admin'; render(); }).catch(() => { S.as = ''; sessionStorage.removeItem('as'); alert("Kalit noto'g'ri"); }); } },
   logout, mode() { S.mode = S.mode === 'login' ? 'signup' : 'login'; render(); },
   async auth() { try { setSess(await api('auth', { action: S.mode, email: $('#em').value, password: $('#pw').value })); S.me = await api('me'); render(); } catch (e) { alert(e.message); } },
   tab(d) { S.tab = d.t; render(); }, run(d) { run(d.m); }, dl(d) { download(d.k); },
