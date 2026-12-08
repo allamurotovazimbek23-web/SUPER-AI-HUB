@@ -5,7 +5,7 @@ module.exports = async (req, res) => {
     const u = await auth(req);
     if (!u) return res.status(401).json({ error: 'Kirish talab qilinadi' });
     const { data } = await db.from('settings').select('*').in('key', ['card', 'owner', 'phone', 'telegram']);
-    const s = Object.fromEntries((data || []).map(r => [r.key, r.value]);
+    const s = Object.fromEntries((data || []).map(r => [r.key, r.value]));
     res.json({
       email: u.email,
       credits: u.credits,
