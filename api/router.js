@@ -57,7 +57,8 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') return res.status(405).json({ error: 'POST kerak' });
     const user = await auth(req);
     if (!user) return res.status(401).json({ error: 'Kirish talab qilinadi' });
-    const { task = 'chat', prompt = '', contact = '', platform = '' } = req.body || {};
+    const { task = 'chat', contact = '', platform = '' } = req.body || {};
+    const prompt = String((req.body || {}).prompt || '');
     if (!COSTS[task]) return res.status(400).json({ error: "Noma'lum vazifa" });
     const slides = Math.min(SLIDE.max, Math.max(1, parseInt(req.body.slides) || SLIDE.free));
     let cost = task === 'slide' ? slideCost(slides) : COSTS[task];
@@ -76,8 +77,9 @@ module.exports = async (req, res) => {
       .eq('enabled', true).neq('api_key', '').contains('tasks', [task]).order('priority');
 
     if (!list || !list.length) {
+      if (cost > 0) await db.rpc('add_credits', { uid: user.id, amt: cost });
       return res.json({
-        credits: bal, provider: 'demo',
+        credits: cost > 0 ? user.credits : bal, provider: 'demo',
         text: `[DEMO REZIM] Hali API kalit kiritilmagan.\n\nVazifa: ${task}${contact ? ' (' + contact + ')' : ''}\nSo'rov: ${prompt.slice(0, 300)}\n\nAdmin paneldan kalit kiritilsa, bu yerda real SI javobi chiqadi.`
       });
     }
