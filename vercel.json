@@ -1,3 +1,1 @@
-{
-  "functions": { "api/*.js": { "maxDuration": 60 } }
-}
+{"rewrites":[{"source":"/admin","destination":"/admin.html"}],"functions":{"api/ai.js":{"maxDuration":60}}}

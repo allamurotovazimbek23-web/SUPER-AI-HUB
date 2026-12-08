@@ -1,7 +1,1 @@
-{
-  "name": "super-ai-hub",
-  "version": "1.0.0",
-  "private": true,
-  "engines": { "node": ">=18" },
-  "dependencies": { "@supabase/supabase-js": "^2.45.0" }
-}
+{"name":"super-ai-hub","version":"1.0.0","private":true,"dependencies":{"@supabase/supabase-js":"^2.45.0"},"engines":{"node":">=18"}}

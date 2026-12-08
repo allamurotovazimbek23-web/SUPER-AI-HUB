@@ -1,233 +1,112 @@
-<!DOCTYPE html>
-<html lang="uz">
-<head>
-<meta charset="utf-8">
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#020617">
-<title>SUPER-AI HUB</title>
-<script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-950 text-slate-100 min-h-screen">
-<div id="root" class="max-w-xl mx-auto pb-24"></div>
-<script>
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const I = 'w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm mb-2 outline-none focus:border-indigo-500';
-const B = 'rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-sm font-semibold';
-const B2 = 'rounded-lg bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs';
-const C = 'rounded-2xl bg-slate-900 border border-slate-800 p-4 mb-3';
-const S = { t: localStorage.getItem('t'), r: localStorage.getItem('r'), me: null, tab: 'dm', mode: 'login', as: sessionStorage.getItem('as') || '', out: '', taps: 0, ad: null, plan: 'standard' };
+<title>Super AI Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head><body><div id="root"></div><script>
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),fmt=n=>Number(n).toLocaleString("ru-RU");
+const NAV=[["chat","💬","AI Chat"],["msg","✉️","Xabar & Post"],["plan","📋","Reja & Loyiha"],["book","📖","Kitob & Maqola"],["slide","📊","Slayd & Taqdimot"],["credits","💎","Kreditlar & Tarif"],["profile","👤","Profil"]];
+const TOOLS={
+ chat:{t:"AI Chat",d:"Har qanday savolga tezkor javob, tahlil va aqlli suhbat.",k:[["chat","Savol-javob"]],ph:"Savolingizni yozing..."},
+ msg:{t:"Xabar & Post",d:"Mijozlarga DM javoblar va ijtimoiy tarmoqlar uchun tayyor postlar.",k:[["dm","DM javob"],["post","Post"]],ph:"Mijoz xabarini yoki post mavzusini yozing..."},
+ plan:{t:"Reja & Loyiha",d:"Biznes-reja, strategiya va kunlik vazifalar.",k:[["plan","Reja"]],ph:"Maqsad va sharoitingizni yozing..."},
+ book:{t:"Kitob & Maqola",d:"Katta hajmli matnlar, boblar va maqolalar.",k:[["book","Kitob / maqola"]],ph:"Mavzu, auditoriya va hajmni yozing..."},
+ slide:{t:"Slayd & Taqdimot",d:"Professional taqdimot tuzilmasi va matnlari.",k:[["slide","Taqdimot"]],ph:"Taqdimot mavzusi va maqsadini yozing..."}};
+const LS=(k,d)=>{try{return JSON.parse(localStorage[k])}catch{return d}};
+let S={token:localStorage.t||"",refresh:localStorage.r||"",me:null,view:"chat",task:{},log:{},hist:LS("h",[])};
 
-function setSess(j) { S.t = j.access_token; S.r = j.refresh_token; localStorage.setItem('t', S.t); localStorage.setItem('r', S.r); }
-function logout() { localStorage.clear(); sessionStorage.clear(); S.t = S.r = null; S.me = null; S.as = ''; S.out = ''; render(); }
-function raw(p, b) {
-  const h = { 'Content-Type': 'application/json' };
-  if (S.t) h.Authorization = 'Bearer ' + S.t;
-  if (S.as) h['x-admin-secret'] = S.as;
-  return fetch('/api/' + p, { method: b ? 'POST' : 'GET', headers: h, body: b ? JSON.stringify(b) : undefined });
+async function api(p,body,retry){
+ const r=await fetch("/api/"+p,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+S.token},body:JSON.stringify(body||{})});
+ const d=await r.json().catch(()=>({error:"Server javobi noto'g'ri"}));
+ if(r.status===401&&S.refresh&&!retry&&p!=="auth"){
+  const t=await fetch("/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"refresh",refresh:S.refresh})}).then(x=>x.ok?x.json():null).catch(()=>null);
+  if(t){save(t);return api(p,body,1)}
+ }
+ if(!r.ok)throw Object.assign(new Error(d.error||"Xatolik"),{status:r.status});
+ return d;
 }
-async function api(p, b) {
-  let r = await raw(p, b);
-  if (r.status === 401 && S.r && p !== 'auth') {
-    const x = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'refresh', refresh_token: S.r }) });
-    if (x.ok) { setSess(await x.json()); r = await raw(p, b); }
-    else { logout(); throw new Error('Sessiya tugadi, qayta kiring'); }
-  }
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.error || 'Xatolik'); e.status = r.status; e.data = j; throw e; }
-  return j;
-}
+function save(t){S.token=localStorage.t=t.token;S.refresh=localStorage.r=t.refresh}
+function toast(m,e){const t=document.createElement("div");t.className="toast"+(e?" e":"");t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),3800)}
+function logout(){localStorage.removeItem("t");localStorage.removeItem("r");S.token="";S.me=null;authView()}
 
-function render() {
-  if (!S.me) return renderAuth();
-  const tabs = [['dm', '💬', 'Lichka'], ['social', '📣', 'Tarmoq'], ['docs', '📚', 'Hujjat'], ['credit', '💳', 'Kredit']];
-  if (S.me.isAdmin) tabs.push(['admin', '⚙️', 'Admin']);
-  const body = { dm: tabDm, social: tabSocial, docs: tabDocs, credit: tabCredit, admin: () => '<div id="adm" class="text-sm text-slate-400">Yuklanmoqda...</div>' }[S.tab]();
-  $('#root').innerHTML = `
-  <header class="flex items-center justify-between p-4 sticky top-0 bg-slate-950/90 backdrop-blur z-10" style="padding-top:max(1rem,env(safe-area-inset-top))">
-    <div data-a="tap" class="font-extrabold text-lg select-none">⚡ SUPER-AI HUB</div>
-    <div class="flex items-center gap-2"><span class="bg-indigo-600/20 text-indigo-300 rounded-full px-3 py-1 text-xs font-semibold">💎 <span id="bal">${S.me.credits}</span></span><button data-a="logout" class="${B2}">Chiqish</button></div>
-  </header>
-  <main class="px-4">${body}</main>
-  <nav class="fixed bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 flex justify-around" style="padding-bottom:env(safe-area-inset-bottom)">
-    ${tabs.map(t => `<button data-a="tab" data-t="${t[0]}" class="flex-1 py-2 text-xs ${S.tab === t[0] ? 'text-indigo-400' : 'text-slate-400'}"><div class="text-xl">${t[1]}</div>${t[2]}</button>`).join('')}
-  </nav>`;
-  if (S.tab === 'admin') loadAdmin();
-  if (S.tab === 'docs') slideHint();
+function authView(mode="login"){
+ $("#root").innerHTML=`<div class="auth"><div class="logo">Super <b>AI</b> Hub</div>
+ <p class="sub">${mode=="login"?"Hisobingizga kiring":"Ro'yxatdan o'ting va 50 kredit sovg'a oling"}</p>
+ <div class="card"><label>Email</label><input id="e" type="email" autocomplete="email">
+ <label>Parol</label><input id="p" type="password" autocomplete="${mode=="login"?"current-password":"new-password"}">
+ <div class="row"><button class="btn" id="go" style="flex:1">${mode=="login"?"Kirish":"Ro'yxatdan o'tish"}</button></div></div>
+ <button class="btn g" id="sw" style="width:100%">${mode=="login"?"Hisobingiz yo'qmi? Ro'yxatdan o'ting":"Hisobingiz bormi? Kiring"}</button></div>`;
+ $("#sw").onclick=()=>authView(mode=="login"?"signup":"login");
+ const go=async()=>{const b=$("#go");b.disabled=true;
+  try{save(await api("auth",{action:mode,email:$("#e").value,password:$("#p").value}));await boot()}
+  catch(e){toast(e.message,1);b.disabled=false}};
+ $("#go").onclick=go;$("#p").onkeydown=e=>e.key=="Enter"&&go();
 }
 
-function renderAuth() {
-  const su = S.mode === 'signup';
-  $('#root').innerHTML = `
-  <div class="p-6 pt-16">
-    <h1 class="text-3xl font-extrabold text-center">⚡ SUPER-AI HUB</h1>
-    <p class="text-center text-slate-400 text-sm mt-2 mb-8">Barcha sun'iy intellektlar bitta ilovada</p>
-    <div class="${C}">
-      <h2 class="font-bold mb-3">${su ? "Ro'yxatdan o'tish (+50 kredit sovg'a)" : 'Kirish'}</h2>
-      <input id="em" type="email" autocomplete="email" placeholder="Elektron pochta" class="${I}">
-      <input id="pw" type="password" autocomplete="${su ? 'new-password' : 'current-password'}" placeholder="Parol (kamida 6 belgi)" class="${I}">
-      <button data-a="auth" class="${B} w-full">${su ? "Ro'yxatdan o'tish" : 'Kirish'}</button>
-      <button data-a="mode" class="w-full text-xs text-indigo-400 mt-3">${su ? 'Akkauntim bor — kirish' : "Akkaunt yo'q — ro'yxatdan o'tish"}</button>
-    </div>
-  </div>`;
+function shell(){
+ $("#root").innerHTML=`<div class="app"><aside><div class="logo">Super <b>AI</b> Hub</div>
+ ${NAV.map(([k,i,n])=>`<button class="nav ${k==S.view?"on":""}" data-v="${k}"><span>${i}</span>${n}</button>`).join("")}
+ <div class="bal"><small>Balans</small><strong id="bal">${fmt(S.me.credits)}</strong> kredit</div></aside><main id="main"></main></div>`;
+ document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>go(b.dataset.v));
+}
+const setBal=()=>{const b=$("#bal");if(b)b.textContent=fmt(S.me.credits)};
+function go(v){S.view=v;shell();({credits:credits,profile:profile}[v]||(()=>tool(v)))(v);window.scrollTo(0,0)}
+
+function tool(v){
+ const T=TOOLS[v],cur=S.task[v]||T.k[0][0],log=S.log[v]=S.log[v]||[],cost=S.me.costs[cur];
+ $("#main").innerHTML=`<h1>${T.t}</h1><p class="sub">${T.d}</p>
+ ${T.k.length>1?`<div class="chips">${T.k.map(([k,n])=>`<button class="chip ${k==cur?"on":""}" data-k="${k}">${n} (${S.me.costs[k]} kredit)</button>`).join("")}</div>`:""}
+ ${log.map(m=>`<div class="msg u">${esc(m.q)}</div><div class="msg a">${esc(m.a)}<button class="btn g s cp" data-c="${esc(m.a).replace(/\n/g,"&#10;")}">Nusxa olish</button></div>`).join("")}
+ <div class="card"><textarea id="q" placeholder="${T.ph}"></textarea>
+ <div class="row"><span class="mu">Narxi: ${cost} kredit</span><button class="btn" id="go">Yuborish</button></div></div>`;
+ document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{S.task[v]=c.dataset.k;tool(v)});
+ document.querySelectorAll(".cp").forEach(c=>c.onclick=()=>{navigator.clipboard.writeText(c.dataset.c.replace(/&#10;/g,"\n")).then(()=>toast("Nusxa olindi"))});
+ const send=async()=>{const q=$("#q").value.trim();if(!q)return;const b=$("#go");b.disabled=true;b.textContent="Yozilmoqda...";
+  try{const history=v=="chat"?log.slice(-4).flatMap(m=>[{role:"user",content:m.q},{role:"assistant",content:m.a}]):[];
+   const d=await api("ai",{task:cur,prompt:q,history});
+   log.push({q,a:d.text});S.me.credits=d.credits;S.hist.unshift({k:cur,q,a:d.text,t:Date.now()});S.hist=S.hist.slice(0,30);
+   try{localStorage.h=JSON.stringify(S.hist)}catch{}
+   setBal();tool(v);window.scrollTo(0,document.body.scrollHeight)}
+  catch(e){toast(e.message,1);b.disabled=false;b.textContent="Yuborish";if(e.status===402)setTimeout(()=>go("credits"),1500)}};
+ $("#go").onclick=send;
 }
 
-const outBox = () => `
-  <div class="${C}"><div id="out" class="whitespace-pre-wrap text-sm min-h-[3rem] text-slate-200">${esc(S.out) || '<span class="text-slate-500">Natija shu yerda chiqadi</span>'}</div>
-  <div class="flex gap-2 flex-wrap mt-3"><button data-a="dl" data-k="copy" class="${B2}">📋 Nusxa</button><button data-a="dl" data-k="doc" class="${B2}">📄 .doc</button><button data-a="dl" data-k="txt" class="${B2}">📝 .txt</button><button data-a="dl" data-k="pdf" class="${B2}">📕 PDF</button></div></div>`;
+function credits(){
+ const m=S.me,P=m.plans;
+ $("#main").innerHTML=`<h1>Kreditlar & Tarif</h1><p class="sub">Balansingiz: <b style="color:var(--sf)">${fmt(m.credits)}</b> kredit</p>
+ <div class="grid">${Object.entries(P).map(([n,p])=>`<div class="card plan"><h3>${n}</h3><div class="pr">${fmt(p.amount)} so'm</div><div class="mu">${fmt(p.credits)} kredit</div><div class="row"><button class="btn" data-p="${n}">Tanlash</button></div></div>`).join("")}</div>
+ <div id="pay"></div>
+ <h2 style="margin-top:22px">To'lovlarim</h2><div class="card tw">${m.payments.length?`<table><tr><th>Sana</th><th>Tarif</th><th>Summa</th><th>Holat</th></tr>${m.payments.map(p=>`<tr><td>${new Date(p.created_at).toLocaleDateString("ru-RU")}</td><td>${esc(p.plan)}</td><td>${fmt(p.amount)}</td><td><span class="tag ${p.status}">${{pending:"Kutilmoqda",approved:"Tasdiqlangan",rejected:"Rad etilgan"}[p.status]||p.status}</span></td></tr>`).join("")}</table>`:`<p class="mu">Hozircha to'lov yo'q. Tarif tanlang va chekni yuboring.</p>`}</div>`;
+ document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{
+  const n=b.dataset.p,p=P[n];
+  $("#pay").innerHTML=`<div class="card" style="border-color:var(--sf)"><h2>${n}: ${fmt(p.amount)} so'm to'lang</h2>
+  ${m.card?`<p class="mu">Karta raqami</p><div class="cardno">${esc(m.card)}</div><p class="mu" style="margin-top:6px">Karta egasi: <b style="color:var(--tx)">${esc(m.owner)}</b></p><div class="row l"><button class="btn g s" id="cc">Raqamni nusxalash</button></div>`:`<p class="mu">Karta raqami hali kiritilmagan. Admin bilan bog'laning.</p>`}
+  <label>Chek rasmi</label><input type="file" id="f" accept="image/*"><label>Izoh (ixtiyoriy)</label><textarea id="n" style="min-height:70px" placeholder="Masalan: to'lov vaqti yoki ism"></textarea>
+  <div class="row"><span class="mu">To'lov tasdiqlangach kreditlar qo'shiladi</span><button class="btn" id="sp">Chekni yuborish</button></div></div>`;
+  if($("#cc"))$("#cc").onclick=()=>navigator.clipboard.writeText(m.card.replace(/\s/g,"")).then(()=>toast("Nusxa olindi"));
+  $("#sp").onclick=async()=>{const b=$("#sp");b.disabled=true;
+   try{const f=$("#f").files[0];await api("pay",{plan:n,note:$("#n").value,image:f?await img(f):""});
+    toast("Yuborildi. Admin tasdiqlashini kuting.");S.me=await api("me");credits()}
+   catch(e){toast(e.message,1);b.disabled=false}};
+  $("#pay").scrollIntoView({behavior:"smooth"});
+ });
+}
+const img=f=>new Promise((ok,no)=>{const r=new FileReader();r.onerror=no;r.onload=()=>{const i=new Image();i.onerror=no;i.onload=()=>{const k=Math.min(1,1100/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.72))};i.src=r.result};r.readAsDataURL(f)});
 
-const tabDm = () => `
-  <div class="${C}"><h2 class="font-bold mb-2">Lichka javobi <span class="text-xs text-slate-400">(2 kredit)</span></h2>
-  <select id="contact" class="${I}"><option>Onam</option><option>Do'stim</option><option>Mijoz</option><option>Begona</option></select>
-  <textarea id="p" rows="4" placeholder="Kelgan xabarni yoki vaziyatni yozing..." class="${I}"></textarea>
-  <button data-a="run" data-m="dm" class="${B} w-full">Javob yozish</button></div>${outBox()}`;
-
-const tabSocial = () => `
-  <div class="${C}"><h2 class="font-bold mb-2">Ijtimoiy tarmoq <span class="text-xs text-slate-400">(post 2, reja 8 kredit)</span></h2>
-  <select id="plat" class="${I}"><option>Telegram</option><option>Instagram</option></select>
-  <select id="stype" class="${I}"><option value="post">Post matni</option><option value="plan">7 kunlik kontent-reja</option></select>
-  <textarea id="p" rows="4" placeholder="Mavzu, auditoriya, maqsad..." class="${I}"></textarea>
-  <button data-a="run" data-m="social" class="${B} w-full">Yaratish</button></div>${outBox()}`;
-
-const tabDocs = () => `
-  <div class="${C}"><h2 class="font-bold mb-2">Hujjat va kitob <span class="text-xs text-slate-400">(bo'lim/ish 10 kredit; slayd ${S.me.slide.free} tagacha bepul, ortiqchasi ${S.me.costs.slide} + ${S.me.slide.extra}/slayd)</span></h2>
-  <select id="dtype" class="${I}"><option value="book">Kitob bo'limi</option><option value="work">Mustaqil ish</option><option value="slide">Slayd / taqdimot rejasi</option></select>
-  <label class="text-xs text-slate-400">Slaydlar soni (faqat slayd rejasi uchun, 1–${S.me.slide.max})</label><input id="slides" type="number" min="1" max="${S.me.slide.max}" value="${S.me.slide.free}" oninput="slideHint()" class="${I}"><div id="sh" class="text-xs text-indigo-300 mb-2"></div>
-  <textarea id="p" rows="5" placeholder="Mavzu, hajm, talablar..." class="${I}"></textarea>
-  <button data-a="run" data-m="docs" class="${B} w-full">Yozish</button></div>${outBox()}`;
-
-function tabCredit() {
-  const m = S.me, pl = m.plans;
-  if (!pl[S.plan]) { const k = Object.keys(pl)[0]; if (k) S.plan = k; }
-  const cur = pl[S.plan] || { name: '-', price: 0, credits: 0 };
-  return `
-  <div class="${C}"><div class="text-slate-400 text-xs">Balans</div><div class="text-3xl font-extrabold">💎 ${m.credits}</div>
-  <div class="text-xs text-slate-400 mt-1">Suhbat/lichka ${m.costs.dm} · Kitob/ish ${m.costs.book} · Slayd/reja ${m.costs.slide} kredit</div></div>
-  ${Object.entries(pl).map(([k, p]) => `
-  <div class="${C} ${S.plan === k ? 'border-indigo-500' : ''}"><div class="flex justify-between items-center"><div><div class="font-bold">${esc(p.name)}</div><div class="text-xs text-slate-400">${p.credits} kredit</div></div>
-  <div class="text-right"><div class="font-extrabold">${p.price ? p.price.toLocaleString('ru-RU') + " so'm" : 'Bepul'}</div>${p.price ? `<button data-a="plan" data-k="${k}" class="${B2} mt-1">Tanlash</button>` : '<div class="text-xs text-slate-500">Ro\'yxatda beriladi</div>'}</div></div></div>`).join('')}
-  ${cur.price ? `
-  <div class="${C}"><h2 class="font-bold mb-2">To'lov: ${esc(cur.name)} — ${cur.price.toLocaleString('ru-RU')} so'm</h2>
-  <div class="bg-slate-800 rounded-xl p-3 text-sm mb-3">Karta: <b>${esc(m.payment.card)}</b><br>Egasi: <b>${esc(m.payment.owner)}</b>${m.payment.phone ? `<br>Telefon: <b>${esc(m.payment.phone)}</b>` : ''}${m.payment.telegram ? `<br>Telegram: <b>${esc(m.payment.telegram)}</b>` : ''}</div>
-  <p class="text-xs text-slate-400 mb-2">Shu kartaga to'lang, so'ng chek rasmini yuboring. Admin tasdiqlagach kredit qo'shiladi.</p>
-  <input id="note" class="${I}" placeholder="Chek ma'lumoti (summa, vaqt, oxirgi 4 raqam)">
-  <input id="img" type="file" accept="image/*" class="${I}">
-  <button data-a="pay" class="${B} w-full">Chekni yuborish</button></div>` : ''}`;
+function profile(){
+ const names={chat:"AI Chat",dm:"Xabar",post:"Post",plan:"Reja",slide:"Slayd",book:"Kitob"};
+ $("#main").innerHTML=`<h1>Profil</h1><p class="sub">${esc(S.me.email)}</p>
+ <div class="card"><div class="row" style="margin:0"><div><div class="mu">Balans</div><div class="stat sf">${fmt(S.me.credits)}</div></div><button class="btn g" id="lo">Chiqish</button></div></div>
+ <h2>Tarix</h2>${S.hist.length?S.hist.map(h=>`<div class="card"><div class="mu">${names[h.k]} · ${new Date(h.t).toLocaleString("ru-RU")}</div><p style="margin:6px 0"><b>${esc(h.q.slice(0,140))}</b></p><p class="mu" style="white-space:pre-wrap">${esc(h.a.slice(0,260))}${h.a.length>260?"...":""}</p></div>`).join(""):`<div class="card"><p class="mu">Tarix bo'sh. Birinchi so'rovingizni yuboring.</p></div>`}
+ ${S.hist.length?`<button class="btn no s" id="ch">Tarixni tozalash</button>`:""}`;
+ $("#lo").onclick=logout;if($("#ch"))$("#ch").onclick=()=>{S.hist=[];localStorage.removeItem("h");profile()};
 }
 
-function slideHint() {
-  const n = Math.min(S.me.slide.max, Math.max(1, parseInt($('#slides').value) || 1)), s = S.me.slide;
-  const c = n <= s.free ? 0 : S.me.costs.slide + (n - s.free) * s.extra;
-  $('#sh').textContent = n + ' slayd = ' + (c === 0 ? 'bepul' : c + ' kredit' + (n > s.free ? ' (pullik qism: ' + (n - s.free) + ' ta ortiqcha slayd)' : ''));
+async function boot(){
+ if(!S.token)return authView();
+ try{S.me=await api("me");go(S.view)}catch(e){e.status===401?logout():($("#root").innerHTML=`<div class="auth"><div class="card"><h2>Ulanishda xato</h2><p class="mu">${esc(e.message)}</p><div class="row"><button class="btn" onclick="boot()">Qayta urinish</button></div></div></div>`)}
 }
-function showOut(t) { S.out = t; const o = $('#out'); if (o) o.textContent = t; const b = $('#bal'); if (b) b.textContent = S.me.credits; }
-
-let busy = false;
-async function run(m) {
-  if (busy) return;
-  const btn = document.querySelector('[data-a="run"]');
-  const p = $('#p').value, ex = {};
-  let task = m, prompt = p;
-  if (m === 'social') { task = $('#stype').value; ex.platform = $('#plat').value; }
-  if (m === 'dm') ex.contact = $('#contact').value;
-  if (m === 'docs') { const d = $('#dtype').value; task = d === 'slide' ? 'slide' : 'book'; if (d === 'slide') ex.slides = $('#slides').value; if (d === 'work') prompt = 'Mustaqil ish: ' + p; }
-  if (!p.trim()) return alert('Matn kiriting');
-  busy = true; if (btn) { btn.disabled = true; btn.classList.add('opacity-50'); }
-  showOut('⏳ Yozilmoqda...');
-  try {
-    const j = await api('router', { task, prompt, ...ex });
-    S.me.credits = j.credits;
-    showOut((j.provider === 'demo' ? '' : '[' + j.provider + ']\n\n') + j.text);
-  } catch (e) {
-    showOut('❌ ' + e.message);
-    if (e.data && e.data.needCredits) { S.tab = 'credit'; render(); }
-  } finally { busy = false; if (btn) { btn.disabled = false; btn.classList.remove('opacity-50'); } }
-}
-
-function save(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
-function download(k) {
-  const t = S.out; if (!t) return alert("Avval natija yarating");
-  const html = '<html><head><meta charset="utf-8"><title>SUPER-AI HUB</title></head><body style="font-family:Times New Roman,serif;font-size:14pt;line-height:1.5">' + esc(t).replace(/\n/g, '<br>') + '</body></html>';
-  if (k === 'txt') save(new Blob([t], { type: 'text/plain;charset=utf-8' }), 'super-ai-hub.txt');
-  if (k === 'doc') save(new Blob([html], { type: 'application/msword' }), 'super-ai-hub.doc');
-  if (k === 'copy') navigator.clipboard.writeText(t).then(() => alert('Nusxalandi'));
-  if (k === 'pdf') { const w = window.open('', '_blank'); if (!w) return alert("Brauzer oynasiga ruxsat bering"); w.document.write(html); w.document.close(); w.focus(); w.print(); }
-}
-
-function shrink(f) {
-  return new Promise((ok, no) => {
-    const im = new Image();
-    im.onload = () => { const k = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .6)); };
-    im.onerror = no; im.src = URL.createObjectURL(f);
-  });
-}
-
-async function pay() {
-  try {
-    const f = $('#img').files[0];
-    await api('pay', { plan: S.plan, note: $('#note').value, image: f ? await shrink(f) : '' });
-    alert("Chek yuborildi. Admin tasdiqlashini kuting.");
-    $('#note').value = ''; $('#img').value = '';
-  } catch (e) { alert(e.message); }
-}
-
-/* ---------- ADMIN ---------- */
-async function loadAdmin() {
-  try { S.ad = await api('admin', { action: 'list' }); $('#adm').innerHTML = admHtml(S.ad); }
-  catch (e) { $('#adm').innerHTML = `<p class="text-red-400">${esc(e.message)}</p>`; }
-}
-const TASKS = [['chat', 'Suhbat'], ['dm', 'Lichka'], ['post', 'Post'], ['plan', 'Reja'], ['book', 'Kitob/ish'], ['slide', 'Slayd']];
-function admHtml(d) {
-  return `
-  <div class="${C}"><div class="flex justify-between items-center mb-2"><h2 class="font-bold">🤖 SI modellar</h2><button data-a="newp" class="${B2}">+ Yangi SI qo'shish</button></div>
-  ${d.providers.map(p => `<div class="border-t border-slate-800 py-2 text-sm"><b>${esc(p.name)}</b> <span class="text-slate-400">${esc(p.kind)} · ${esc(p.model)}</span><br>
-  <span class="text-xs ${p.hasKey ? 'text-green-400' : 'text-amber-400'}">${p.hasKey ? 'Kalit ✓ ...' + esc(p.last4) : "Kalit yo'q (demo)"}</span> <span class="text-xs text-slate-500">${p.enabled ? '' : 'o\'chiq · '}${esc((p.tasks || []).join(','))}</span>
-  <div class="mt-1 flex gap-2"><button data-a="editp" data-id="${p.id}" class="${B2}">Tahrirlash</button><button data-a="delp" data-id="${p.id}" class="${B2}">O'chirish</button></div></div>`).join('')}
-  <div id="pf" class="mt-3 border-t border-slate-700 pt-3"><input type="hidden" id="pf_id">
-    <input id="pf_name" class="${I}" placeholder="Nomi (masalan: Mistral)">
-    <select id="pf_kind" class="${I}"><option value="openai">OpenAI-mos (OpenAI, Groq, OpenRouter, boshqa)</option><option value="anthropic">Anthropic (Claude)</option><option value="gemini">Google Gemini</option></select>
-    <input id="pf_model" class="${I}" placeholder="Model nomi">
-    <input id="pf_ep" class="${I}" placeholder="API URL / Endpoint">
-    <input id="pf_key" type="password" class="${I}" placeholder="API Key (tahrirda bo'sh = o'zgarmaydi)">
-    <input id="pf_pr" type="number" class="${I}" placeholder="Ustuvorlik (1 = birinchi)" value="10">
-    <div class="flex flex-wrap gap-3 text-xs mb-2">${TASKS.map(t => `<label><input type="checkbox" class="pf_t" value="${t[0]}" checked> ${t[1]}</label>`).join('')}<label><input type="checkbox" id="pf_en" checked> Yoqilgan</label></div>
-    <button data-a="savep" class="${B} w-full">Saqlash</button></div></div>
-
-  <div class="${C}"><h2 class="font-bold mb-2">💳 To'lov cheklari (${d.payments.length})</h2>
-  ${d.payments.map(p => `<div class="border-t border-slate-800 py-2 text-sm"><b>${esc(p.email)}</b> — ${esc(p.plan)} (${p.amount.toLocaleString('ru-RU')} so'm → ${p.credits} kr)<br><span class="text-xs text-slate-400">${esc(p.note)}</span>
-  <div class="mt-1 flex gap-2"><button data-a="appr" data-id="${p.id}" class="${B2} !bg-green-700">Tasdiqlash</button><button data-a="rej" data-id="${p.id}" class="${B2}">Rad etish</button><button data-a="img" data-id="${p.id}" class="${B2}">🖼 Rasmni ko'rish</button></div><div id="pi_${p.id}" class="mt-1"></div></div>`).join('') || '<div class="text-xs text-slate-500">Yangi chek yo\'q</div>'}</div>
-
-  <div class="${C}"><h2 class="font-bold mb-2">⚙️ To'lov kartasi</h2>
-  <input id="st_card" class="${I}" placeholder="Karta raqami" value="${esc(d.settings.card)}"><input id="st_owner" class="${I}" placeholder="Karta egasi" value="${esc(d.settings.owner)}"><input id="st_phone" class="${I}" placeholder="To'lov telefoni (ixtiyoriy)" value="${esc(d.settings.phone)}"><input id="st_tg" class="${I}" placeholder="Telegram (ixtiyoriy)" value="${esc(d.settings.telegram)}">
-  <button data-a="sets" class="${B} w-full">Saqlash</button></div>
-
-  <div class="${C}"><h2 class="font-bold mb-2">👥 Foydalanuvchilar (${d.users.length})</h2>
-  ${d.users.map(u => `<div class="border-t border-slate-800 py-2 flex items-center gap-2 text-sm"><span class="flex-1 truncate">${esc(u.email)}</span><input id="cr_${u.id}" type="number" value="${u.credits}" class="w-20 rounded-lg bg-slate-800 px-2 py-1 text-xs"><button data-a="setc" data-id="${u.id}" class="${B2}">OK</button></div>`).join('')}</div>`;
-}
-async function adm(body, msg) { try { await api('admin', body); if (msg) alert(msg); await loadAdmin(); } catch (e) { alert(e.message); } }
-
-const A = {
-  tap() { if (S.me && S.me.isAdmin) return; if (++S.taps >= 5) { S.taps = 0; const s = prompt('Admin kalit:'); if (!s) return; S.as = s; sessionStorage.setItem('as', s); api('admin', { action: 'list' }).then(() => { S.me.isAdmin = true; S.tab = 'admin'; render(); }).catch(() => { S.as = ''; sessionStorage.removeItem('as'); alert("Kalit noto'g'ri"); }); } },
-  logout, mode() { S.mode = S.mode === 'login' ? 'signup' : 'login'; render(); },
-  async auth() { try { const ak = $('#as') ? $('#as').value : ''; if (ak) { S.as = ak; sessionStorage.setItem('as', ak); } setSess(await api('auth', { action: S.mode, email: $('#em').value, password: $('#pw').value })); S.me = await api('me'); render(); if (ak && !S.me.isAdmin) { S.as = ''; sessionStorage.removeItem('as'); alert("Admin kalit noto'g'ri"); render(); } } catch (e) { alert(e.message); } },
-  tab(d) { S.tab = d.t; render(); }, run(d) { run(d.m); }, dl(d) { download(d.k); },
-  plan(d) { S.plan = d.k; render(); scrollTo(0, document.body.scrollHeight); }, pay,
-  newp() { ['id', 'name', 'model', 'ep', 'key'].forEach(k => $('#pf_' + k).value = ''); $('#pf_pr').value = 10; $('#pf').scrollIntoView(); },
-  editp(d) { const p = S.ad.providers.find(x => x.id == d.id); $('#pf_id').value = p.id; $('#pf_name').value = p.name; $('#pf_kind').value = p.kind; $('#pf_model').value = p.model; $('#pf_ep').value = p.endpoint; $('#pf_key').value = ''; $('#pf_pr').value = p.priority; $('#pf_en').checked = p.enabled; document.querySelectorAll('.pf_t').forEach(c => c.checked = (p.tasks || []).includes(c.value)); $('#pf').scrollIntoView(); },
-  delp(d) { if (confirm("O'chirilsinmi?")) adm({ action: 'deleteProvider', id: d.id }); },
-  savep() { adm({ action: 'saveProvider', id: $('#pf_id').value || undefined, name: $('#pf_name').value, kind: $('#pf_kind').value, model: $('#pf_model').value, endpoint: $('#pf_ep').value, api_key: $('#pf_key').value, priority: $('#pf_pr').value, enabled: $('#pf_en').checked, tasks: [...document.querySelectorAll('.pf_t:checked')].map(c => c.value) }, 'Saqlandi'); },
-  appr(d) { if (confirm('Kredit qo\'shilsinmi?')) adm({ action: 'approve', payment_id: d.id }, 'Tasdiqlandi'); },
-  rej(d) { adm({ action: 'reject', payment_id: d.id }); },
-  async img(d) { const el = $('#pi_' + d.id); if (!el || el.dataset.on) return; el.dataset.on = '1'; el.innerHTML = '<span class="text-xs text-slate-400">Yuklanmoqda...</span>'; try { const j = await api('admin', { action: 'image', payment_id: d.id }); el.innerHTML = j.image ? '<img src="' + esc(j.image) + '" class="max-h-48 rounded-lg">' : '<span class="text-xs text-slate-500">Rasm yo\'q</span>'; } catch (e) { el.innerHTML = '<span class="text-xs text-red-400">' + esc(e.message) + '</span>'; } },
-  sets() { adm({ action: 'saveSettings', card: $('#st_card').value, owner: $('#st_owner').value, phone: $('#st_phone').value, telegram: $('#st_tg').value }, 'Saqlandi'); },
-  setc(d) { adm({ action: 'setCredits', user_id: d.id, credits: $('#cr_' + d.id).value }, 'Saqlandi'); }
-};
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset); });
-
-(async () => {
-  if (S.t) { try { S.me = await api('me'); } catch (e) { logout(); return; } }
-  render();
-})();
-</script>
-</body>
-</html>
+boot();
+</script></body></html>
