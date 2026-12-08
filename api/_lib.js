@@ -24,8 +24,14 @@ async function auth(req) {
   if (!t) return null;
   const { data, error } = await db.auth.getUser(t);
   if (error || !data.user) return null;
-  const { data: p } = await db.from('profiles').select('*').eq('id', data.user.id).single();
-  return p || null;
+  const { data: p } = await db.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
+  if (p) return p;
+  const email = String(data.user.email || '').toLowerCase();
+  if (!email) return null;
+  const { data: created } = await db.from('profiles')
+    .upsert({ id: data.user.id, email, credits: PLANS.free.credits }, { onConflict: 'id' })
+    .select().maybeSingle();
+  return created || null;
 }
 
 function isAdmin(req, user) {
